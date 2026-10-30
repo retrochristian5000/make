@@ -18,7 +18,7 @@
 
 AC_INIT([GNU Make],[4.4.90],[bug-make@gnu.org])
 
-AC_PREREQ([2.69])
+AC_PREREQ([2.72])
 
 # Autoconf setup
 AC_CONFIG_AUX_DIR([build-aux])
@@ -32,7 +32,7 @@ AC_CONFIG_LIBOBJ_DIR([lib])
 # Automake 1.15 and gnulib don't get along: gnulib has some strange error
 # in the way it handles getloadavg.c which causes make distcheck to fail.
 # https://lists.gnu.org/archive/html/bug-gnulib/2018-06/msg00024.html
-AM_INIT_AUTOMAKE([1.16.1 foreign -Werror -Wall])
+AM_INIT_AUTOMAKE([1.16.5 foreign -Werror -Wall])
 
 # Checks for programs.
 AC_USE_SYSTEM_EXTENSIONS
