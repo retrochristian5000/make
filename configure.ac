@@ -436,10 +436,25 @@ AS_IF([(/usr/sccs/admin -n s.conftest || admin -n s.conftest) >/dev/null 2>&1 &&
 ])
 rm -f s.conftest conftoast
 
-# Let the makefile know what our build host is
-
-AC_DEFINE_UNQUOTED([MAKE_HOST],["$host"],[Build host information.])
+# Let the makefile know what our build host is.
+# The canonical Darwin host may describe the CPU family, not Clang's ABI.
 MAKE_HOST="$host"
+AS_CASE([$host],
+  [aarch64-apple-darwin*|arm64-apple-darwin*|arm64e-apple-darwin*|aarch64-apple-macos*|arm64-apple-macos*|arm64e-apple-macos*],
+  [AC_MSG_CHECKING([whether the C compiler targets the macOS arm64e ABI])
+   AC_COMPILE_IFELSE([AC_LANG_SOURCE([[
+#if !defined __arm64e__ || !defined __APPLE__ || !defined __MACH__ \
+    || !defined __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__
+# error not the macOS arm64e ABI
+#endif
+int make_arm64e_probe;
+]])],
+     [AC_MSG_RESULT([yes])
+      MAKE_HOST="arm64e-${host#*-}"],
+     [AC_MSG_RESULT([no])
+      AS_CASE([$host_cpu], [arm64e],
+        [AC_MSG_ERROR([arm64e macOS host requested, but the C compiler does not target the macOS arm64e ABI; check CC and CFLAGS])])])])
+AC_DEFINE_UNQUOTED([MAKE_HOST],["$MAKE_HOST"],[Build host information.])
 AC_SUBST([MAKE_HOST])
 
 w32_target_env=no
