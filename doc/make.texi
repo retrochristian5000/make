@@ -9883,6 +9883,31 @@ No commands are run, including commands that would rebuild makefiles
 be rebuilt then the targets listed might be outdated.  Also, @code{make} will
 not generate any errors or warnings for missing @code{include} files.
 
+@item --progress
+@itemx --no-progress
+@cindex @code{--progress}
+@cindex @code{--no-progress}
+Print a running count of completed recipe jobs and the associated target
+names on standard error.  This is on by default.  Each make invocation
+counts separately.  A recipe with multiple commands or grouped outputs
+counts once.  Targets that are up to date, failed recipes, and makefile
+remaking are not counted.  Empty recipes that execute no commands are not
+counted.
+
+Progress is not shown with @option{-s}, @option{-n}, @option{-q}, @option{-t},
+or @option{-p}.  To turn it off without silencing recipes, use
+@option{--no-progress} or set @env{MAKE_PROGRESS} to @samp{0} in the
+environment.  An explicit progress switch takes precedence and passes
+the setting to sub-makes that support it.
+
+@item --progress-total=@var{N}
+@cindex @code{--progress-total}
+Supply a positive recipe count for this invocation.  Progress then
+includes that total and a percentage, instead of estimating the remaining
+work.  If the actual count exceeds @var{N}, progress reverts to a
+completed count without a percentage.  The total is not passed to
+sub-makes.
+
 @item -q
 @cindex @code{-q}
 @itemx --question

@@ -1032,6 +1032,11 @@ reap_children (int block, int err)
         }
 
       /* When we get here, all the commands for c->file are finished.  */
+      if (!handling_fatal_signal && c->file->update_status == us_success)
+        {
+          OUTPUT_SET (&c->output);
+          report_recipe_progress (c->file->name);
+        }
 
       /* Synchronize any remaining parallel output.  */
       output_dump (&c->output);

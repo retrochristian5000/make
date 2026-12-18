@@ -1,0 +1,42 @@
+#                                                                    -*-perl-*-
+
+$description = "Count completed recipes with progress enabled by default.";
+
+# Exercise the actual default, not the setting used by unrelated tests.
+delete $ENV{MAKE_PROGRESS};
+run_make_test(q!
+.PHONY: all
+all: a b
+a b &: ; @echo one
+!, [], "one\n#MAKE#: [recipes completed: 1] a\n");
+
+run_make_test(q!
+.PHONY: all first second third
+all: second third
+first: ; @echo one
+second: first
+	@echo two
+	@echo three
+third: second
+	@echo four
+!, ['--progress', '--progress-total=2'],
+   "one\n#MAKE#: [recipes completed: 1/2 (50%)] first\n"
+   . "two\nthree\n#MAKE#: [recipes completed: 2/2 (100%)] second\n"
+   . "four\n#MAKE#: [recipes completed: 3] third\n");
+
+delete $ENV{MAKE_PROGRESS};
+run_make_test(q!
+.PHONY: all child
+all: ; @$(MAKE) --no-print-directory -f #MAKEFILE# child
+child: ; @echo nested
+!, ['--no-progress'], "nested\n");
+
+run_make_test(q!
+all: ; @echo dry
+!, ['--progress', '-n'], "echo dry\n");
+
+run_make_test(q!
+all: ; @echo quiet
+!, ['--progress', '-s'], "quiet\n");
+
+1;

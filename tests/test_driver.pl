@@ -275,6 +275,9 @@ sub toplevel
 
   &set_defaults;  # suite-defined
 
+  # Keep existing output expectations independent of recipe progress.
+  $makeENV{MAKE_PROGRESS} = '0' if $testee eq 'GNU Make';
+
   &parse_command_line (@ARGV);
 
   print "OS name = '$osname'\n" if $debug;

@@ -378,6 +378,10 @@ static const char *const usage[] =
     N_("\
   -p, --print-data-base       Print make's internal database.\n"),
     N_("\
+  --progress                  Report completed recipes (default).\n\
+  --no-progress               Do not report completed recipes.\n\
+  --progress-total=N          Use N as the supplied number of recipes.\n"),
+    N_("\
   -q, --question              Run no recipe; exit status says if up to date.\n"),
     N_("\
   -r, --no-builtin-rules      Disable the built-in implicit rules.\n"),
@@ -414,6 +418,35 @@ static const char *const usage[] =
 /* Nonzero if the "--trace" option was given.  */
 
 static int trace_flag = 0;
+
+/* A negative value means neither progress switch was specified.  */
+
+static int progress_flag = -1;
+static char *progress_total_arg;
+static unsigned long progress_total;
+
+/* Report one successfully completed recipe job, not each shell command
+   or each of its grouped outputs.  */
+void
+report_recipe_progress (const char *name)
+{
+  static unsigned long completed;
+
+  if (!progress_flag || run_silent || just_print_flag || question_flag
+      || touch_flag || print_data_base_flag || rebuilding_makefiles)
+    return;
+
+  ++completed;
+  if (progress_total && completed <= progress_total)
+    {
+      unsigned int percent = (unsigned int) (100.0 * completed / progress_total);
+      error (NILF, 3 * INTSTR_LENGTH + strlen (name),
+             _("[recipes completed: %lu/%lu (%u%%)] %s"),
+             completed, progress_total, percent, name);
+    }
+  else
+    ONS (error, NILF, _("[recipes completed: %lu] %s"), completed, name);
+}
 
 /* The structure that describes an accepted command switch.  */
 
@@ -515,6 +548,10 @@ static struct command_switch switches[] =
     { CHAR_MAX+12, string, &jobserver_style, 1, 0, 0, 0, 0, 0, "jobserver-style", 0 },
     { WARN_OPT, strlist, &warn_flags, 1, 1, 0, 0, "warn", NULL, "warn", NULL },
     { CHAR_MAX+14, flag, &print_targets_flag, 1, 1, 0, 0, 0, 0, "print-targets", 0 },
+    { CHAR_MAX+15, flag, &progress_flag, 0, 0, 0, 0, 0, 0, "progress", 0 },
+    { CHAR_MAX+16, flag_off, &progress_flag, 0, 0, 0, 0, 0, 0, "no-progress", 0 },
+    { CHAR_MAX+17, string, &progress_total_arg, 0, 0, 0, 0, 0, 0,
+      "progress-total", 0 },
     { 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL }
   };
 
@@ -2031,6 +2068,28 @@ main (int argc, char **argv, char **envp)
   /* Set up the MAKEFLAGS and MFLAGS variables for makefiles to see.
      Initialize it to be exported but allow the makefile to reset it.  */
   define_makeflags (0)->export = v_export;
+
+  /* Pass only the progress toggle to a sub-make, through a variable that
+     older versions of make can safely ignore.  An explicit total belongs
+     to this invocation only.  */
+  if (progress_flag < 0)
+    {
+      const char *env = getenv ("MAKE_PROGRESS");
+      progress_flag = env == NULL || !streq (env, "0");
+    }
+  else
+    define_variable_cname ("MAKE_PROGRESS", progress_flag ? "1" : "0",
+                           o_override, 0)->export = v_export;
+
+  if (progress_total_arg)
+    {
+      char *end;
+      errno = 0;
+      progress_total = strtoul (progress_total_arg, &end, 10);
+      if (!ISDIGIT (*progress_total_arg) || *end
+          || progress_total == 0 || errno == ERANGE)
+        O (fatal, NILF, _("the '--progress-total' option requires a positive integer"));
+    }
 
   /* Define the default variables.  */
   define_default_variables ();
