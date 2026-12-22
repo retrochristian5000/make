@@ -1038,8 +1038,9 @@ reap_children (int block, int err)
           report_recipe_progress (c->file->name);
         }
 
-      /* Synchronize any remaining parallel output.  */
-      output_dump (&c->output);
+      /* This job is done: flush before updating the target, then close
+         the temporary files instead of clearing them for reuse.  */
+      output_close (&c->output);
 
       /* At this point c->file->update_status is success or failed.  But
          c->file->command_state is still cs_running if all the commands

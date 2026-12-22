@@ -264,13 +264,13 @@ setup_tmpfile (struct output *out)
    one for stdout and potentially another for stderr, and only releasing
    them to "real" stdout/stderr when a semaphore can be obtained. */
 
-void
-output_dump (struct output *out)
+static void
+output_dump_internal (struct output *out, int reset)
 {
 #define FD_NOT_EMPTY(_f) ((_f) != OUTPUT_NONE && lseek ((_f), 0, SEEK_END) > 0)
 
   int outfd_not_empty = FD_NOT_EMPTY (out->out);
-  int errfd_not_empty = FD_NOT_EMPTY (out->err);
+  int errfd_not_empty = (out->err != out->out && FD_NOT_EMPTY (out->err));
 
   if (outfd_not_empty || errfd_not_empty)
     {
@@ -293,7 +293,7 @@ output_dump (struct output *out)
 
       if (outfd_not_empty)
         pump_from_tmp (out->out, stdout);
-      if (errfd_not_empty && out->err != out->out)
+      if (errfd_not_empty)
         pump_from_tmp (out->err, stderr);
 
       if (traced)
@@ -302,20 +302,26 @@ output_dump (struct output *out)
       /* Exit the critical section.  */
       osync_release ();
 
-      /* Truncate and reset the output, in case we use it again.  */
-      if (out->out != OUTPUT_NONE)
+      /* Do not rewind or truncate files we are about to close.  */
+      if (reset && out->out != OUTPUT_NONE)
         {
           int e;
           lseek (out->out, 0, SEEK_SET);
           EINTRLOOP (e, ftruncate (out->out, 0));
         }
-      if (out->err != OUTPUT_NONE && out->err != out->out)
+      if (reset && out->err != OUTPUT_NONE && out->err != out->out)
         {
           int e;
           lseek (out->err, 0, SEEK_SET);
           EINTRLOOP (e, ftruncate (out->err, 0));
         }
     }
+}
+
+void
+output_dump (struct output *out)
+{
+  output_dump_internal (out, 1);
 }
 #endif /* NO_OUTPUT_SYNC */
 
@@ -352,7 +358,7 @@ output_close (struct output *out)
     }
 
 #ifndef NO_OUTPUT_SYNC
-  output_dump (out);
+  output_dump_internal (out, 0);
 #endif
 
   if (out->out >= 0)

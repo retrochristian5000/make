@@ -39,4 +39,20 @@ run_make_test(q!
 all: ; @echo quiet
 !, ['--progress', '-s'], "quiet\n");
 
+# Finishing a job must flush its last line before reporting it complete.
+# Earlier recipe lines still reuse the synchronized buffers.
+if (exists $FEATURES{'output-sync'} && $parallel_jobs) {
+  run_make_test(q!
+.PHONY: all first second
+all: second
+first:
+	@echo first-stdout
+	@echo first-stderr >&2
+second: first
+	@echo second-stdout
+!, ['--progress', '-j2', '-Oline', '--no-print-directory'],
+    "first-stdout\nfirst-stderr\n#MAKE#: [recipes completed: 1] first\n"
+    . "second-stdout\n#MAKE#: [recipes completed: 2] second\n");
+}
+
 1;
