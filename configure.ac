@@ -20,6 +20,13 @@ AC_INIT([GNU Make],[4.4.90],[bug-make@gnu.org])
 
 AC_PREREQ([2.72])
 
+# WHP build tools do not require translated diagnostics. Set the package
+# default before gnulib/gettext can expand AM_NLS; preserve explicit choices
+# and let the imported gettext macro perform the actual provider checks.
+AC_ARG_ENABLE([nls],
+  [AS_HELP_STRING([--enable-nls], [enable translated diagnostics (default: no)])],
+  [], [enable_nls=no])
+
 # Autoconf setup
 AC_CONFIG_AUX_DIR([build-aux])
 AC_CONFIG_SRCDIR([src/vpath.c])

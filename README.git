@@ -146,6 +146,10 @@ That is, you can just run:
 
 to build and test GNU Make.
 
+The WHP fork disables native-language message catalogs by default.
+Use ./configure --enable-nls for translated diagnostics; the
+--disable-nls option remains supported.
+
 NOTE! This method builds GNU Make in "maintainer mode".  Make programs built
       in this mode will be slower, possibly MUCH slower: there are various
       sanity checks enabled.  Further this mode assumes a modern GCC, GNU
