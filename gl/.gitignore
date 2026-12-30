@@ -8,3 +8,7 @@
 *.rej
 *.out
 *.log
+
+# Versioned Gnulib import overlays for the pinned source.
+!lib/concat-filename.c.diff
+!lib/findprog-in.c.diff

@@ -1,0 +1,20 @@
+--- findprog-in.c
++++ findprog-in.c
+@@ -163,7 +163,7 @@
+                             if (! S_ISDIR (statbuf.st_mode))
+                               {
+                                 /* Found!  */
+-                                if (streq (progpathname, progname))
++                                if (strcmp (progpathname, progname) == 0)
+                                   {
+                                     free (progpathname);
+                                     return progname;
+@@ -324,7 +324,7 @@
+                         if (! S_ISDIR (statbuf.st_mode))
+                           {
+                             /* Found!  */
+-                            if (streq (progpathname, progname))
++                            if (strcmp (progpathname, progname) == 0)
+                               {
+                                 free (progpathname);
+ 

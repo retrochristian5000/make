@@ -1,0 +1,11 @@
+--- concat-filename.c
++++ concat-filename.c
+@@ -39,7 +39,7 @@
+   char *result;
+   char *p;
+ 
+-  if (streq (directory, "."))
++  if (strcmp (directory, ".") == 0)
+     {
+       /* No need to prepend the directory.  */
+       result = (char *) malloc (strlen (filename)

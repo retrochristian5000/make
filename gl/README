@@ -63,3 +63,8 @@ merge facilities to merge in new versions as follows:
 * Resolve any conflicts and commit the merge.
 
 -- pds
+
+The concat-filename.c.diff and findprog-in.c.diff overlays retain the
+standard strcmp comparison when importing newer gnulib. This avoids
+introducing the generated string.h wrapper and the streq module into the
+independent no-Make bootstrap. Keep these overlays aligned to the pin.

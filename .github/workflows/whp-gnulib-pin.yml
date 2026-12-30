@@ -1,0 +1,73 @@
+name: WHP GNU Make Gnulib pin
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'bootstrap.conf'
+      - 'gl/**'
+      - 'build.sh'
+      - 'configure.ac'
+      - '.github/workflows/whp-gnulib-pin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-bootstrap:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install source-generation tools
+        shell: bash
+        run: |
+          set -eu
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install autoconf automake gettext pkgconf
+            echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+          else
+            sudo apt-get update
+            sudo apt-get install -y autoconf automake autopoint gettext pkg-config patch
+            if ! printf '%s\n' 2.72 "$(autoconf --version | sed -n '1s/.* //p')" | sort -V -C; then
+              cd "$RUNNER_TEMP"
+              curl -fsSLO https://ftp.gnu.org/gnu/autoconf/autoconf-2.72.tar.xz
+              echo "ba885c1319578d6c94d46e9b0dceb4014caafe2490e437a0dbca3f270a223f5a  autoconf-2.72.tar.xz" | sha256sum -c -
+              tar xf autoconf-2.72.tar.xz
+              cd autoconf-2.72
+              ./configure --prefix="$RUNNER_TEMP/autoconf"
+              make -j2
+              make install
+              echo "$RUNNER_TEMP/autoconf/bin" >> "$GITHUB_PATH"
+            fi
+          fi
+      - name: Import the exact pinned Gnulib source
+        shell: bash
+        run: |
+          set -eu
+          . ./bootstrap.conf
+          [[ "$GNULIB_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          export GNULIB_SRCDIR="$RUNNER_TEMP/gnulib"
+          git init "$GNULIB_SRCDIR"
+          git -C "$GNULIB_SRCDIR" remote add origin "$GNULIB_URL"
+          git -C "$GNULIB_SRCDIR" fetch --depth=1 origin "$GNULIB_REVISION"
+          git -C "$GNULIB_SRCDIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$GNULIB_SRCDIR" rev-parse HEAD)" = "$GNULIB_REVISION"
+          /bin/sh ./bootstrap --gen --no-git --skip-po --force --no-bootstrap-sync
+          test -z "$(git -C "$GNULIB_SRCDIR" status --porcelain --untracked-files=no)"
+      - name: Configure and build without invoking Make
+        shell: bash
+        run: |
+          set -eu
+          src="$PWD"
+          mkdir "$RUNNER_TEMP/build-make"
+          cd "$RUNNER_TEMP/build-make"
+          "$src/configure" --disable-nls --without-guile --disable-dependency-tracking
+          /bin/sh ./build.sh
+          ./make --version
+          printf '.PHONY: all\nall:\n\t@echo pinned-gnulib-ok\n' | ./make -f - | grep -Fx pinned-gnulib-ok
