@@ -82,6 +82,8 @@ if !KNOWN_PREFIX
 endif
 
 AM_CFLAGS =	$(_GUILE_CFLAGS)
+# Match configure link probes when CPPFLAGS carries the ABI or SDK.
+make_LDFLAGS = $(AM_LDFLAGS) $(CPPFLAGS)
 
 if WINDOWSENV
   make_SOURCES += $(w32_SRCS)
@@ -120,7 +122,8 @@ test_FILES =	tests/run_make_tests tests/run_make_tests.bat \
 		tests/mkshadow tests/thelp.pl tests/guile.supp tests/README
 # test/scripts are added via dist-hook below.
 
-EXTRA_DIST =	ChangeLog INSTALL README build.sh build.cfg.in $(man_MANS) \
+EXTRA_DIST =	ChangeLog INSTALL README build.sh build.cfg.in \
+		scripts/verify-arm64e.sh $(man_MANS) \
 		src/mkconfig.h README.customs README.OS2 README.zOS \
 		README.DOS builddos.bat src/configh.dos \
 		README.W32 build_w32.bat src/config.h.W32 \

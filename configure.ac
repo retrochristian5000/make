@@ -446,6 +446,7 @@ rm -f s.conftest conftoast
 # Let the makefile know what our build host is.
 # The canonical Darwin host may describe the CPU family, not Clang's ABI.
 MAKE_HOST="$host"
+MAKE_ARM64E=no
 AS_CASE([$host],
   [aarch64-apple-darwin*|arm64-apple-darwin*|arm64e-apple-darwin*|aarch64-apple-macos*|arm64-apple-macos*|arm64e-apple-macos*],
   [AC_MSG_CHECKING([whether the C compiler targets the macOS arm64e ABI])
@@ -457,12 +458,20 @@ AS_CASE([$host],
 int make_arm64e_probe;
 ]])],
      [AC_MSG_RESULT([yes])
-      MAKE_HOST="arm64e-${host#*-}"],
+      AC_MSG_CHECKING([whether the linker preserves the macOS arm64e ABI])
+      AC_LINK_IFELSE([AC_LANG_PROGRAM([], [return 0;])],
+        [AS_IF(["$SHELL" "$srcdir/scripts/verify-arm64e.sh" "conftest$ac_exeext"],
+          [AC_MSG_RESULT([yes])
+           MAKE_ARM64E=yes
+           MAKE_HOST="arm64e-${host#*-}"],
+          [AC_MSG_FAILURE([the compiler selected arm64e but the linker produced a different Mach-O ABI])])],
+        [AC_MSG_FAILURE([the arm64e compiler cannot link a macOS executable; check CC, CFLAGS and LDFLAGS])])],
      [AC_MSG_RESULT([no])
       AS_CASE([$host_cpu], [arm64e],
         [AC_MSG_ERROR([arm64e macOS host requested, but the C compiler does not target the macOS arm64e ABI; check CC and CFLAGS])])])])
 AC_DEFINE_UNQUOTED([MAKE_HOST],["$MAKE_HOST"],[Build host information.])
 AC_SUBST([MAKE_HOST])
+AC_SUBST([MAKE_ARM64E])
 
 w32_target_env=no
 AM_CONDITIONAL([WINDOWSENV], [false])

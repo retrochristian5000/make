@@ -169,7 +169,17 @@ compile $OBJS || die "Compilation failed."
 
 # Link all the objects together.
 echo "linking make..."
-$CC $CFLAGS $LDFLAGS -L"$OUTLIB" -o "$OUTDIR/makenew$EXEEXT" $objs -lgnu $LOADLIBES || die "Link failed."
+# Keep the same flag order as configure's link probes. A target or SDK
+# option may be in CPPFLAGS; the archive must be the one just built,
+# not a similarly named library from a caller-supplied -L directory.
+$CC $CFLAGS $CPPFLAGS $LDFLAGS -o "$OUTDIR/makenew$EXEEXT" $objs "$OUTLIB/libgnu.a" $LOADLIBES || die "Link failed."
+
+if test "$MAKE_ARM64E" = yes; then
+    if ! "${CONFIG_SHELL:-/bin/sh}" "$top_srcdir/scripts/verify-arm64e.sh" "$OUTDIR/makenew$EXEEXT"; then
+        rm -f "$OUTDIR/makenew$EXEEXT"
+        die "Link failed: expected a thin arm64e Mach-O executable."
+    fi
+fi
 
 mv -f "$OUTDIR/makenew$EXEEXT" "$OUTDIR/make$EXEEXT" || exit 1
 

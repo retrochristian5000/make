@@ -7,6 +7,10 @@ on:
       - 'bootstrap.conf'
       - 'gl/**'
       - 'build.sh'
+      - 'build.cfg.in'
+      - 'Makefile.am'
+      - 'scripts/verify-arm64e.sh'
+      - 'tests/whp-arm64e-link.py'
       - 'configure.ac'
       - '.github/workflows/whp-gnulib-pin.yml'
   workflow_dispatch:
@@ -60,6 +64,8 @@ jobs:
           test "$(git -C "$GNULIB_SRCDIR" rev-parse HEAD)" = "$GNULIB_REVISION"
           /bin/sh ./bootstrap --gen --no-git --skip-po --force --no-bootstrap-sync
           test -z "$(git -C "$GNULIB_SRCDIR" status --porcelain --untracked-files=no)"
+      - name: Verify shell-link ABI rejection
+        run: python3 tests/whp-arm64e-link.py
       - name: Configure and build without invoking Make
         shell: bash
         run: |
@@ -71,3 +77,21 @@ jobs:
           /bin/sh ./build.sh
           ./make --version
           printf '.PHONY: all\nall:\n\t@echo pinned-gnulib-ok\n' | ./make -f - | grep -Fx pinned-gnulib-ok
+      - name: Verify explicit ARM64e link from CPPFLAGS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          src="$PWD"
+          test "$(uname -m)" = arm64
+          mkdir "$RUNNER_TEMP/build-make-arm64e"
+          cd "$RUNNER_TEMP/build-make-arm64e"
+          CPPFLAGS="-arch arm64e" CFLAGS="-O2" "$src/configure" --disable-nls --without-guile --disable-dependency-tracking
+          /bin/sh ./build.sh
+          /bin/sh "$src/scripts/verify-arm64e.sh" make
+          ./make --version | grep -F arm64e
+          # A standard Automake link must carry the same target flag.
+          mv make make-shell
+          make -j2 make
+          /bin/sh "$src/scripts/verify-arm64e.sh" make
+          ./make --version | grep -F arm64e
