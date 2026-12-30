@@ -478,6 +478,9 @@ jobserver_acquire (int timeout)
   struct timespec spec;
   struct timespec *specp = NULL;
   sigset_t empty;
+  fd_set readfds;
+  int r;
+  char intake;
 
   sigemptyset (&empty);
 
@@ -489,52 +492,42 @@ jobserver_acquire (int timeout)
       specp = &spec;
     }
 
-  while (1)
-    {
-      fd_set readfds;
-      int r;
-      char intake;
+  FD_ZERO (&readfds);
+  FD_SET (job_fds[0], &readfds);
 
-      FD_ZERO (&readfds);
-      FD_SET (job_fds[0], &readfds);
-
-      r = pselect (job_fds[0]+1, &readfds, NULL, NULL, specp, &empty);
-      if (r < 0)
-        switch (errno)
-          {
-          case EINTR:
-            /* SIGCHLD will show up as an EINTR.  */
-            return 0;
-
-          case EBADF:
-            /* Someone closed the jobs pipe.
-               That shouldn't happen but if it does we're done.  */
-            O (fatal, NILF, _("job server shut down"));
-
-          default:
-            pfatal_with_name (_("pselect jobs pipe"));
-          }
-
-      if (r == 0)
-        /* Timeout.  */
+  r = pselect (job_fds[0]+1, &readfds, NULL, NULL, specp, &empty);
+  if (r < 0)
+    switch (errno)
+      {
+      case EINTR:
+        /* Return to the scheduler to reap children or check load.  */
         return 0;
 
-      /* The read FD is ready: read it!  This is non-blocking.  */
-      EINTRLOOP (r, read (job_fds[0], &intake, 1));
+      case EBADF:
+        O (fatal, NILF, _("job server shut down"));
 
-      if (r < 0)
-        {
-          /* Someone sniped our token!  Try again.  */
-          if (errno == EAGAIN)
-            continue;
+      default:
+        pfatal_with_name (_("pselect jobs pipe"));
+      }
 
-          pfatal_with_name (_("read jobs pipe"));
-        }
+  if (r == 0)
+    return 0;
 
-      /* read() should never return 0: only the parent make can reap all the
-         tokens and close the write side...??  */
-      return r > 0;
+  /* Read once: another make can snatch the token, or a signal can arrive.
+     Return to the scheduler rather than starting a fresh timed wait.  */
+  r = read (job_fds[0], &intake, 1);
+  if (r < 0)
+    {
+      if (errno == EAGAIN || errno == EINTR)
+        return 0;
+
+      pfatal_with_name (_("read jobs pipe"));
     }
+
+  if (r == 0)
+    O (fatal, NILF, _("job server shut down"));
+
+  return 1;
 }
 
 #else
@@ -580,6 +573,7 @@ set_child_handler_action_flags (int set_handler, int set_alarm)
 #endif
 
   memset (&sa, '\0', sizeof sa);
+  sigemptyset (&sa.sa_mask);
   sa.sa_handler = child_handler;
   sa.sa_flags = set_handler ? 0 : SA_RESTART;
 
@@ -629,13 +623,18 @@ jobserver_acquire (int timeout)
   /* Set interruptible system calls, and read() for a job token.  */
   set_child_handler_action_flags (1, timeout);
 
-  EINTRLOOP (got_token, read (job_rfd, &intake, 1));
+  /* Both SIGCHLD and the one-second alarm must wake the scheduler.
+     Retrying here would swallow the alarm and block without a deadline.  */
+  got_token = read (job_rfd, &intake, 1);
   saved_errno = errno;
 
   set_child_handler_action_flags (0, timeout);
 
   if (got_token == 1)
     return 1;
+
+  if (got_token == 0)
+    O (fatal, NILF, _("job server shut down"));
 
   /* If the error _wasn't_ expected (EINTR or EBADF), fatal.  Otherwise,
      go back and reap_children(), and try again.  */

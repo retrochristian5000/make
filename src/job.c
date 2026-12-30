@@ -597,6 +597,8 @@ static unsigned int dead_children = 0;
 void
 child_handler (int sig UNUSED)
 {
+  int saved_errno = errno;
+
   ++dead_children;
 
   jobserver_signal ();
@@ -605,6 +607,8 @@ child_handler (int sig UNUSED)
   /* The signal handler must called only once! */
   signal (SIGCHLD, SIG_DFL);
 #endif
+
+  errno = saved_errno;
 }
 
 extern pid_t shell_function_pid;
@@ -743,7 +747,7 @@ reap_children (int block, int err)
 #else
 #ifdef WAIT_NOHANG
               if (!block)
-                pid = WAIT_NOHANG (&status);
+                EINTRLOOP (pid, WAIT_NOHANG (&status));
               else
 #endif
                 EINTRLOOP (pid, wait (&status));
@@ -760,9 +764,9 @@ reap_children (int block, int err)
           else if (pid > 0)
             {
               /* We got a child exit; chop the status word up.  */
-              exit_code = WEXITSTATUS (status);
+              exit_code = WIFEXITED (status) ? WEXITSTATUS (status) : 0;
               exit_sig = WIFSIGNALED (status) ? WTERMSIG (status) : 0;
-              coredump = WCOREDUMP (status);
+              coredump = exit_sig ? WCOREDUMP (status) : 0;
             }
           else
             {
