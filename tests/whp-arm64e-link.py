@@ -37,6 +37,7 @@ exec_prefix=/tmp
 CC='{cc}'
 AR='{ar}'
 ARFLAGS=rc
+RANLIB=:
 CPPFLAGS='-arch arm64e'
 LDFLAGS='-L/obsolete'
 LOADLIBES='-lfixtureloadavg'

@@ -161,7 +161,19 @@ cflags="$DEFS -I$OUTLIB -Ilib -I$top_srcdir/lib -I$OUTDIR/src -Isrc -I$top_srcdi
 compile $LIBOBJS || die "Compilation failed."
 
 echo "creating libgnu.a..."
-$AR $ARFLAGS "$OUTLIB"/libgnu.a $objs || die "Archive of libgnu failed."
+# Match Automake: replace the complete archive and index it with the
+# configured ranlib.  In-place ar r can retain removed members, and an
+# archive created without an index cannot satisfy the final Mach-O link.
+test -n "$RANLIB" || die "Missing configured RANLIB; rerun configure."
+archive_new="$OUTLIB/libgnu-new.a"
+rm -f "$archive_new" || die "Cannot remove stale temporary archive."
+trap 'rm -f "$archive_new"' 0
+trap 'exit 1' 1 2 3 15
+$AR $ARFLAGS "$archive_new" $objs || die "Archive of libgnu failed."
+$RANLIB "$archive_new" || die "Index of libgnu failed."
+test ! -d "$OUTLIB/libgnu.a" || die "Archive destination is a directory."
+mv -f "$archive_new" "$OUTLIB/libgnu.a" || die "Cannot publish libgnu archive."
+trap - 0 1 2 3 15
 
 # Compile the source files into those objects.
 cflags="$DEFS $defines -I$OUTDIR/src -Isrc -I$top_srcdir/src -I$OUTLIB -Ilib -I$top_srcdir/lib"

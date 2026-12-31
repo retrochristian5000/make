@@ -54,7 +54,10 @@ gl_INIT
 AC_PROG_INSTALL
 AC_PROG_RANLIB
 AC_PROG_CPP
-AC_CHECK_PROG([AR], [ar], [ar], [ar])
+# Select the host-prefixed archiver for cross builds just as for ranlib.
+# Honor an explicit AR rather than accidentally indexing an incompatible
+# target archive with unrelated native tools.
+AC_CHECK_TOOL([AR], [ar], [ar])
 # Perl is needed for the test suite (only)
 AC_CHECK_PROG([PERL], [perl], [perl], [perl])
 

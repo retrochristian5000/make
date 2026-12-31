@@ -11,6 +11,7 @@ on:
       - 'Makefile.am'
       - 'scripts/verify-arm64e.sh'
       - 'tests/whp-arm64e-link.py'
+      - 'tests/whp-archive-link.py'
       - 'configure.ac'
       - '.github/workflows/whp-gnulib-pin.yml'
   workflow_dispatch:
@@ -23,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-latest, macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -66,6 +67,8 @@ jobs:
           test -z "$(git -C "$GNULIB_SRCDIR" status --porcelain --untracked-files=no)"
       - name: Verify shell-link ABI rejection
         run: python3 tests/whp-arm64e-link.py
+      - name: Verify fresh archive and configured indexer
+        run: python3 tests/whp-archive-link.py
       - name: Configure and build without invoking Make
         shell: bash
         run: |
@@ -77,8 +80,20 @@ jobs:
           /bin/sh ./build.sh
           ./make --version
           printf '.PHONY: all\nall:\n\t@echo pinned-gnulib-ok\n' | ./make -f - | grep -Fx pinned-gnulib-ok
-      - name: Verify explicit ARM64e link from CPPFLAGS
-        if: runner.os == 'macOS'
+      - name: Verify ARM64e archive and link on macOS 15
+        if: matrix.os == 'macos-15'
+        shell: bash
+        run: |
+          set -eu
+          printf 'int required(void) { return 42; }\n' > "$RUNNER_TEMP/member.c"
+          printf 'extern int required(void); int main(void) { return required() != 42; }\n' > "$RUNNER_TEMP/probe.c"
+          cc -arch arm64e -c "$RUNNER_TEMP/member.c" -o "$RUNNER_TEMP/member.o"
+          ar cr "$RUNNER_TEMP/libprobe.a" "$RUNNER_TEMP/member.o"
+          ranlib "$RUNNER_TEMP/libprobe.a"
+          cc -arch arm64e "$RUNNER_TEMP/probe.c" "$RUNNER_TEMP/libprobe.a" -o "$RUNNER_TEMP/probe"
+          /bin/sh scripts/verify-arm64e.sh "$RUNNER_TEMP/probe"
+      - name: Verify explicit ARM64e build and runtime from CPPFLAGS
+        if: matrix.os == 'macos-26'
         shell: bash
         run: |
           set -eu

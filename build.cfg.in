@@ -26,6 +26,7 @@ exec_prefix=`eval echo @exec_prefix@`
 
 CC='@CC@'
 AR='@AR@'
+RANLIB='@RANLIB@'
 CFLAGS='@CFLAGS@ @GUILE_CFLAGS@'
 CPPFLAGS='@CPPFLAGS@'
 DEFS='@DEFS@'
